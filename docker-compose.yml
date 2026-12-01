@@ -5,6 +5,9 @@ x-php: &php
   restart: unless-stopped
   environment:
     TZ: ${TZ:-Asia/Tehran}
+    CACHE_STORE: redis
+    QUEUE_CONNECTION: redis
+    SESSION_DRIVER: database
   volumes:
     - './src:/var/www/arvancloud-afshar'
     - './docker/development/php.ini:/usr/local/etc/php/conf.d/dev-php.ini'
@@ -49,28 +52,11 @@ services:
     networks:
       - arvancloud-afshar
 
-  # queue and scheduler need a finished Laravel app (with laravel/horizon),
-  # so they only start when asked:  docker compose --profile workers up -d
-  queue:
-    <<: *php
-    pull_policy: never
-    container_name: arvancloud-afshar-queue
-    command: [ "php", "artisan", "horizon" ]
-    profiles: [ "workers" ]
-    depends_on:
-      php:
-        condition: service_started
-      database:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
   scheduler:
     <<: *php
     pull_policy: never
     container_name: arvancloud-afshar-scheduler
     command: [ "php", "artisan", "schedule:work" ]
-    profiles: [ "workers" ]
     depends_on:
       php:
         condition: service_started
@@ -78,19 +64,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-
-  node:
-    image: node:${NODE_VERSION:-24-alpine}
-    container_name: arvancloud-afshar-node
-    working_dir: /var/www/arvancloud-afshar
-    user: '${USER_ID:-1000}:${GROUP_ID:-1000}'
-    profiles: [ "tools" ]
-    ports:
-      - '127.0.0.1:5173:5173'
-    volumes:
-      - './src:/var/www/arvancloud-afshar'
-    networks:
-      - arvancloud-afshar
 
   redis:
     image: redis:${REDIS_VERSION:-8-alpine}
