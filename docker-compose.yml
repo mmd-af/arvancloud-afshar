@@ -1,0 +1,141 @@
+name: arvancloud-afshar
+
+x-php: &php
+  image: arvancloud-afshar/php
+  restart: unless-stopped
+  environment:
+    TZ: ${TZ:-Asia/Tehran}
+  volumes:
+    - './src:/var/www/arvancloud-afshar'
+    - './docker/development/php.ini:/usr/local/etc/php/conf.d/dev-php.ini'
+  networks:
+    - arvancloud-afshar
+
+services:
+  php:
+    <<: *php
+    build:
+      context: ./docker/development
+      target: php
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.5-fpm-bookworm}
+        COMPOSER_VERSION: ${COMPOSER_VERSION:-2-bin}
+        USER_ID: ${USER_ID:-1000}
+        GROUP_ID: ${GROUP_ID:-1000}
+    container_name: arvancloud-afshar-php
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  nginx:
+    build:
+      context: ./docker/development
+      target: nginx
+      args:
+        NGINX_VERSION: ${NGINX_VERSION:-stable-alpine}
+    image: arvancloud-afshar/nginx
+    container_name: arvancloud-afshar-nginx
+    restart: unless-stopped
+    depends_on:
+      - php
+    ports:
+      - '127.0.0.1:8080:80'
+    environment:
+      TZ: ${TZ:-Asia/Tehran}
+    volumes:
+      - './src:/var/www/arvancloud-afshar'
+    networks:
+      - arvancloud-afshar
+
+  # queue and scheduler need a finished Laravel app (with laravel/horizon),
+  # so they only start when asked:  docker compose --profile workers up -d
+  queue:
+    <<: *php
+    pull_policy: never
+    container_name: arvancloud-afshar-queue
+    command: [ "php", "artisan", "horizon" ]
+    profiles: [ "workers" ]
+    depends_on:
+      php:
+        condition: service_started
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  scheduler:
+    <<: *php
+    pull_policy: never
+    container_name: arvancloud-afshar-scheduler
+    command: [ "php", "artisan", "schedule:work" ]
+    profiles: [ "workers" ]
+    depends_on:
+      php:
+        condition: service_started
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  node:
+    image: node:${NODE_VERSION:-24-alpine}
+    container_name: arvancloud-afshar-node
+    working_dir: /var/www/arvancloud-afshar
+    user: '${USER_ID:-1000}:${GROUP_ID:-1000}'
+    profiles: [ "tools" ]
+    ports:
+      - '127.0.0.1:5173:5173'
+    volumes:
+      - './src:/var/www/arvancloud-afshar'
+    networks:
+      - arvancloud-afshar
+
+  redis:
+    image: redis:${REDIS_VERSION:-8-alpine}
+    container_name: arvancloud-afshar-redis
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    environment:
+      TZ: ${TZ:-Asia/Tehran}
+    networks:
+      - arvancloud-afshar
+
+  database:
+    image: postgres:${POSTGRES_VERSION:-17-alpine}
+    container_name: arvancloud-afshar-database
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432/tcp"
+    hostname: database
+    volumes:
+      - "database:/var/lib/postgresql/data"
+    stop_signal: SIGINT
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-arvancloud-afshar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arvancloud-afshar}
+      POSTGRES_DB: ${POSTGRES_DB:-arvancloud-afshar}
+      TZ: ${TZ:-Asia/Tehran}
+    networks:
+      - arvancloud-afshar
+
+networks:
+  arvancloud-afshar:
+
+volumes:
+  database:
