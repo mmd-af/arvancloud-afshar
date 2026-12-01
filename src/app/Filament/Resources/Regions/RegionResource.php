@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Filament\Resources\Regions;
+
+use App\Filament\Resources\Regions\Pages\CreateRegion;
+use App\Filament\Resources\Regions\Pages\EditRegion;
+use App\Filament\Resources\Regions\Pages\ListRegions;
+use App\Filament\Resources\Regions\Schemas\RegionForm;
+use App\Filament\Resources\Regions\Tables\RegionsTable;
+use App\Models\Region;
+use BackedEnum;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
+use UnitEnum;
+
+class RegionResource extends Resource
+{
+    protected static ?string $model = Region::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGlobeAlt;
+
+    protected static string|UnitEnum|null $navigationGroup = 'منابع و زیرساخت';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $modelLabel = 'ناحیه';
+
+    protected static ?string $pluralModelLabel = 'نواحی';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public static function form(Schema $schema): Schema
+    {
+        return RegionForm::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return RegionsTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            //
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListRegions::route('/'),
+            'create' => CreateRegion::route('/create'),
+            'edit' => EditRegion::route('/{record}/edit'),
+        ];
+    }
+}
