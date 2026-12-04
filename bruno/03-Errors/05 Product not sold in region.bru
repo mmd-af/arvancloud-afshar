@@ -1,0 +1,42 @@
+meta {
+  name: Product not sold in region
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Idempotency-Key: {{idempotencyKey}}
+  Accept: application/json
+}
+
+body:json {
+  {
+    "region": "thr-1",
+    "items": [
+      {
+        "resource": "gpu_h100",
+        "quantity": 1
+      }
+    ]
+  }
+}
+
+script:pre-request {
+  bru.setVar("idempotencyKey", "key-" + Date.now() + "-" + Math.floor(Math.random() * 1000));
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.code: eq RESOURCE_NOT_AVAILABLE_IN_REGION
+}
+
+docs {
+  Request gpu_h100 in thr-1 where it is not offered and expect 422 RESOURCE_NOT_AVAILABLE_IN_REGION.
+}

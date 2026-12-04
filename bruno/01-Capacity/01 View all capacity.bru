@@ -1,0 +1,24 @@
+meta {
+  name: View all capacity
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/capacity
+  body: none
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  View available capacity across all active regions.
+}

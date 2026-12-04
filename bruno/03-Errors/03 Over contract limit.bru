@@ -1,0 +1,42 @@
+meta {
+  name: Over contract limit
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{parsId}}
+  Idempotency-Key: {{idempotencyKey}}
+  Accept: application/json
+}
+
+body:json {
+  {
+    "region": "thr-1",
+    "items": [
+      {
+        "resource": "vcpu",
+        "quantity": 50
+      }
+    ]
+  }
+}
+
+script:pre-request {
+  bru.setVar("idempotencyKey", "key-" + Date.now() + "-" + Math.floor(Math.random() * 1000));
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.code: eq QUOTA_EXCEEDED
+}
+
+docs {
+  Request 50 vcpu as Pars FinTech (max 32) exceeding customer contract quota and expect 409 QUOTA_EXCEEDED.
+}

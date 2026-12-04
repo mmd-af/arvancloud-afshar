@@ -1,0 +1,47 @@
+meta {
+  name: Replay same request
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Idempotency-Key: {{idempotencyKey}}
+  Accept: application/json
+}
+
+body:json {
+  {
+    "region": "thr-1",
+    "label": "virtual-machine",
+    "items": [
+      {
+        "resource": "vcpu",
+        "quantity": 4
+      },
+      {
+        "resource": "ram",
+        "quantity": 8
+      },
+      {
+        "resource": "nvme_storage",
+        "quantity": 100
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.id: eq {{requestId}}
+}
+
+docs {
+  Replay the exact same create request with the same Idempotency-Key and verify the same id is returned.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Confirm after cancel
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests/{{requestId}}/confirm
+  body: none
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.code: eq INVALID_STATE
+}
+
+docs {
+  Attempt to confirm a cancelled request and expect 409 INVALID_STATE.
+}

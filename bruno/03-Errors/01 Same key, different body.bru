@@ -1,0 +1,38 @@
+meta {
+  name: Same key different body
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Idempotency-Key: {{idempotencyKey}}
+  Accept: application/json
+}
+
+body:json {
+  {
+    "region": "thr-1",
+    "items": [
+      {
+        "resource": "vcpu",
+        "quantity": 9
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.code: eq IDEMPOTENCY_KEY_REUSED
+}
+
+docs {
+  Reuse the previous Idempotency-Key with a modified quantity and expect 422 IDEMPOTENCY_KEY_REUSED.
+}

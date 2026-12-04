@@ -1,0 +1,45 @@
+meta {
+  name: Create another request
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Idempotency-Key: {{idempotencyKey}}
+  Accept: application/json
+}
+
+body:json {
+  {
+    "region": "thr-1",
+    "items": [
+      {
+        "resource": "vcpu",
+        "quantity": 2
+      }
+    ]
+  }
+}
+
+script:pre-request {
+  bru.setVar("idempotencyKey", "key-" + Date.now() + "-" + Math.floor(Math.random() * 1000));
+}
+
+script:post-response {
+  bru.setEnvVar("requestId", res.body.data.id);
+}
+
+assert {
+  res.status: eq 201
+}
+
+docs {
+  Create a second held capacity request for 2 vcpu and save its requestId.
+}

@@ -1,0 +1,24 @@
+meta {
+  name: My history
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/capacity-requests
+  body: none
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  List paginated capacity request history for the current customer.
+}

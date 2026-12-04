@@ -1,0 +1,55 @@
+meta {
+  name: Create request
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Idempotency-Key: {{idempotencyKey}}
+  Accept: application/json
+}
+
+body:json {
+  {
+    "region": "thr-1",
+    "label": "virtual-machine",
+    "items": [
+      {
+        "resource": "vcpu",
+        "quantity": 4
+      },
+      {
+        "resource": "ram",
+        "quantity": 8
+      },
+      {
+        "resource": "nvme_storage",
+        "quantity": 100
+      }
+    ]
+  }
+}
+
+script:pre-request {
+  bru.setVar("idempotencyKey", "key-" + Date.now());
+}
+
+script:post-response {
+  bru.setEnvVar("requestId", res.body.data.id);
+}
+
+assert {
+  res.status: eq 201
+  res.body.data.status: eq held
+}
+
+docs {
+  Create a new held capacity request for a virtual machine and store its requestId.
+}

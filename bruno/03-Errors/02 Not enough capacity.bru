@@ -1,0 +1,42 @@
+meta {
+  name: Not enough capacity
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Idempotency-Key: {{idempotencyKey}}
+  Accept: application/json
+}
+
+body:json {
+  {
+    "region": "thr-2",
+    "items": [
+      {
+        "resource": "nvme_storage",
+        "quantity": 19500
+      }
+    ]
+  }
+}
+
+script:pre-request {
+  bru.setVar("idempotencyKey", "key-" + Date.now() + "-" + Math.floor(Math.random() * 1000));
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.code: eq INSUFFICIENT_CAPACITY
+}
+
+docs {
+  Request 19500 nvme_storage in thr-2 exceeding available regional capacity (19000) and expect 409 INSUFFICIENT_CAPACITY.
+}

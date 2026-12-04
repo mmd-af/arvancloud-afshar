@@ -1,0 +1,24 @@
+meta {
+  name: Confirm again
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests/{{requestId}}/confirm
+  body: none
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Confirm an already confirmed request idempotently.
+}

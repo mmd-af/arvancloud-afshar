@@ -1,0 +1,45 @@
+meta {
+  name: Check can I get a VM
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests/check
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Accept: application/json
+}
+
+body:json {
+  {
+    "region": "thr-1",
+    "items": [
+      {
+        "resource": "vcpu",
+        "quantity": 4
+      },
+      {
+        "resource": "ram",
+        "quantity": 8
+      },
+      {
+        "resource": "nvme_storage",
+        "quantity": 100
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.can_fulfill: eq true
+}
+
+docs {
+  Check whether a multi-resource VM request can be fulfilled without reserving capacity.
+}

@@ -1,0 +1,42 @@
+meta {
+  name: Over max per request
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Idempotency-Key: {{idempotencyKey}}
+  Accept: application/json
+}
+
+body:json {
+  {
+    "region": "thr-1",
+    "items": [
+      {
+        "resource": "vcpu",
+        "quantity": 200
+      }
+    ]
+  }
+}
+
+script:pre-request {
+  bru.setVar("idempotencyKey", "key-" + Date.now() + "-" + Math.floor(Math.random() * 1000));
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.code: eq LIMIT_PER_REQUEST_EXCEEDED
+}
+
+docs {
+  Request 200 vcpu exceeding max_per_request (128 in thr-1) and expect 422 LIMIT_PER_REQUEST_EXCEEDED.
+}

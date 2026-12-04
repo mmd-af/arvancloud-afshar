@@ -1,0 +1,24 @@
+meta {
+  name: Get request status
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/capacity-requests/{{requestId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Fetch the current status and items of the stored capacity request.
+}

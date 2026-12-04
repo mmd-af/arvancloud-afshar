@@ -1,0 +1,24 @@
+meta {
+  name: Cancel any request
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests/{{requestId}}/cancel
+  body: none
+  auth: inherit
+}
+
+headers {
+  X-Internal-Key: {{internalKey}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Cancel any capacity request by UUID as an internal caller.
+}

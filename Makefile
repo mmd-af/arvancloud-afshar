@@ -6,7 +6,7 @@
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z0-9_.-]+:[^#]*##/ { printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-up: .env src/.env ## Build/start containers and initialize Laravel app (default)
+up: .env src/.env bruno/environments/local.bru ## Build/start containers and initialize Laravel app (default)
 	docker compose up -d --build
 	docker compose exec -T php composer install --no-interaction --prefer-dist
 	@if grep -q '^APP_KEY=$$' src/.env; then \
@@ -72,3 +72,19 @@ src/.env: | .env
 	    -e "s|^DB_USERNAME=.*|DB_USERNAME=$$user|" \
 	    -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$$pass|" \
 	    src/.env.example > src/.env.tmp && mv src/.env.tmp src/.env
+
+bruno/environments/local.bru:
+	@if [ ! -f "$@" ]; then \
+		mkdir -p "$(@D)"; \
+		if [ "$$(uname -s)" = "Linux" ]; then \
+			sed -e "s/^USER_ID=.*/USER_ID=$$(id -u)/" \
+			    -e "s/^GROUP_ID=.*/GROUP_ID=$$(id -g)/" \
+			    bruno/environments/local.bru.example > "$@.tmp" && \
+			mv "$@.tmp" "$@"; \
+		else \
+			cp bruno/environments/local.bru.example "$@"; \
+		fi; \
+		echo "Created $@"; \
+	else \
+		echo "$@ already exists, skipping"; \
+	fi

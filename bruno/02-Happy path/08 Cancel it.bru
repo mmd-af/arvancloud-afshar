@@ -1,0 +1,25 @@
+meta {
+  name: Cancel it
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests/{{requestId}}/cancel
+  body: none
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.status: eq cancelled
+}
+
+docs {
+  Cancel the second held capacity request.
+}

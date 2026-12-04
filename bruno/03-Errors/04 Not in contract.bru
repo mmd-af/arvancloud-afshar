@@ -1,0 +1,42 @@
+meta {
+  name: Not in contract
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests
+  body: json
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{parsId}}
+  Idempotency-Key: {{idempotencyKey}}
+  Accept: application/json
+}
+
+body:json {
+  {
+    "region": "thr-1",
+    "items": [
+      {
+        "resource": "gpu_a100",
+        "quantity": 1
+      }
+    ]
+  }
+}
+
+script:pre-request {
+  bru.setVar("idempotencyKey", "key-" + Date.now() + "-" + Math.floor(Math.random() * 1000));
+}
+
+assert {
+  res.status: eq 403
+  res.body.error.code: eq NOT_IN_CONTRACT
+}
+
+docs {
+  Request gpu_a100 as Pars FinTech who has no GPU contract limit and expect 403 NOT_IN_CONTRACT.
+}

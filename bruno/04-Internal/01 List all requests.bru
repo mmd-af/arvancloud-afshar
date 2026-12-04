@@ -1,0 +1,24 @@
+meta {
+  name: List all requests
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/capacity-requests
+  body: none
+  auth: inherit
+}
+
+headers {
+  X-Internal-Key: {{internalKey}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  List all capacity requests across all customers as an internal caller.
+}

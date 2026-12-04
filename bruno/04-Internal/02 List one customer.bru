@@ -1,0 +1,28 @@
+meta {
+  name: List one customer
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/capacity-requests?customer_id={{customerId}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  customer_id: {{customerId}}
+}
+
+headers {
+  X-Internal-Key: {{internalKey}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Filter capacity requests by customer_id as an internal caller.
+}

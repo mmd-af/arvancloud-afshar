@@ -1,0 +1,25 @@
+meta {
+  name: Confirm
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/capacity-requests/{{requestId}}/confirm
+  body: none
+  auth: inherit
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.status: eq confirmed
+}
+
+docs {
+  Confirm the held capacity request.
+}

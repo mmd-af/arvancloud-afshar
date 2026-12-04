@@ -1,0 +1,28 @@
+meta {
+  name: View one region
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/capacity?region=thr-1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  region: thr-1
+}
+
+headers {
+  X-Customer-Id: {{customerId}}
+  Accept: application/json
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  View available capacity for region thr-1.
+}
