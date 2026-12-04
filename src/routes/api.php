@@ -2,11 +2,9 @@
 
 use App\Http\Controllers\Api\V1\CapacityController;
 use App\Http\Controllers\Api\V1\CapacityRequestController;
-use App\Http\Middleware\IdentifyCaller;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')
-    ->middleware(IdentifyCaller::class)
     ->group(function (): void {
         Route::get('/capacity', [CapacityController::class, 'index']);
 

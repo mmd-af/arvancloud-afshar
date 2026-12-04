@@ -17,6 +17,7 @@ enum ErrorCode: string
     case IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED';
     case RESOURCE_NOT_AVAILABLE_IN_REGION = 'RESOURCE_NOT_AVAILABLE_IN_REGION';
     case LIMIT_PER_REQUEST_EXCEEDED = 'LIMIT_PER_REQUEST_EXCEEDED';
+    case RATE_LIMITED = 'RATE_LIMITED';
     case INTERNAL_ERROR = 'INTERNAL_ERROR';
 
     public function status(): int
@@ -33,6 +34,7 @@ enum ErrorCode: string
             self::IDEMPOTENCY_KEY_REUSED,
             self::RESOURCE_NOT_AVAILABLE_IN_REGION,
             self::LIMIT_PER_REQUEST_EXCEEDED => Response::HTTP_UNPROCESSABLE_ENTITY,
+            self::RATE_LIMITED => Response::HTTP_TOO_MANY_REQUESTS,
             self::INTERNAL_ERROR => Response::HTTP_INTERNAL_SERVER_ERROR,
         };
     }

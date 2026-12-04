@@ -23,6 +23,15 @@ class CapacityRepository implements CapacityRepositoryInterface
             ->keyBy('code');
     }
 
+    public function getAllWithRelations(): Collection
+    {
+        return Capacity::query()
+            ->with(['region', 'resourceType'])
+            ->orderBy('region_id')
+            ->orderBy('id')
+            ->get();
+    }
+
     public function getActiveWithRelations(): Collection
     {
         return Capacity::query()

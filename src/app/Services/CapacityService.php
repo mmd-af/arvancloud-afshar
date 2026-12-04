@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Contracts\Repositories\CapacityRepositoryInterface;
+use App\Contracts\Repositories\CapacityRequestRepositoryInterface;
 use App\Contracts\Repositories\CustomerLimitRepositoryInterface;
 use App\Enums\ErrorCode;
 use App\Exceptions\CapacityException;
@@ -11,12 +12,14 @@ use App\Models\CustomerLimit;
 use App\Models\Region;
 use App\Models\ResourceType;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class CapacityService
 {
     public function __construct(
-        private readonly CapacityRepositoryInterface      $capacities,
-        private readonly CustomerLimitRepositoryInterface $customerLimits,
+        private readonly CapacityRepositoryInterface        $capacities,
+        private readonly CustomerLimitRepositoryInterface   $customerLimits,
+        private readonly CapacityRequestRepositoryInterface $requests,
     )
     {
     }
@@ -81,6 +84,117 @@ class CapacityService
             'can_fulfill' => !in_array(false, array_column($evaluatedItems, 'ok'), true),
             'items' => $evaluatedItems,
         ];
+    }
+
+    /**
+     * Recompute held/confirmed totals from capacity requests inside one REPEATABLE READ transaction.
+     *
+     * @return array{
+     *     mismatches: array<int, array{scope: string, target: string, resource: string, field: string, expected: int, stored: int|string}>,
+     *     stale_held_count: int
+     * }
+     */
+    public function audit(): array
+    {
+        return DB::transaction(function (): array {
+            if (DB::connection()->getDriverName() === 'pgsql') {
+                DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            }
+
+            $capacities = $this->capacities->getAllWithRelations();
+            $limits = $this->customerLimits->getAllWithRelations();
+            $expectedByRegion = $this->requests->aggregateActiveByRegionAndResourceType();
+            $expectedByCustomer = $this->requests->aggregateActiveByCustomerAndResourceType();
+            $staleHeldCount = $this->requests->countStaleHeld(now()->subMinutes(2));
+
+            $mismatches = array_merge(
+                $this->collectMismatches(
+                    scope: 'capacities',
+                    records: $capacities,
+                    expectedByKey: $expectedByRegion,
+                    keyOf: fn(Capacity $c): string => "{$c->region_id}:{$c->resource_type_id}",
+                    targetLabel: fn(Capacity $c): string => $c->region?->code ?? "region:{$c->region_id}",
+                    missingTargetLabel: fn(int $id): string => "region:{$id}",
+                ),
+                $this->collectMismatches(
+                    scope: 'customer_limits',
+                    records: $limits,
+                    expectedByKey: $expectedByCustomer,
+                    keyOf: fn(CustomerLimit $l): string => "{$l->customer_id}:{$l->resource_type_id}",
+                    targetLabel: fn(CustomerLimit $l): string => "customer:{$l->customer_id}",
+                    missingTargetLabel: fn(int $id): string => "customer:{$id}",
+                ),
+            );
+
+            return [
+                'mismatches' => $mismatches,
+                'stale_held_count' => $staleHeldCount,
+            ];
+        });
+    }
+
+    /**
+     * @param Collection<int, Capacity|CustomerLimit> $records
+     * @param array<string, array{owner_id: int, resource_type_id: int, held: int, confirmed: int}> $expectedByKey
+     * @param callable(mixed): string $keyOf
+     * @param callable(mixed): string $targetLabel
+     * @param callable(int): string $missingTargetLabel
+     * @return array<int, array{scope: string, target: string, resource: string, field: string, expected: int, stored: int|string}>
+     */
+    private function collectMismatches(
+        string     $scope,
+        Collection $records,
+        array      $expectedByKey,
+        callable   $keyOf,
+        callable   $targetLabel,
+        callable   $missingTargetLabel,
+    ): array
+    {
+        $mismatches = [];
+        $seenKeys = [];
+
+        foreach ($records as $record) {
+            $key = $keyOf($record);
+            $seenKeys[$key] = true;
+            $expected = $expectedByKey[$key] ?? ['held' => 0, 'confirmed' => 0];
+            $target = $targetLabel($record);
+            $resource = $record->resourceType?->code ?? "resource_type:{$record->resource_type_id}";
+
+            foreach (['held', 'confirmed'] as $field) {
+                $storedValue = (int)$record->{$field};
+                if ($expected[$field] !== $storedValue) {
+                    $mismatches[] = [
+                        'scope' => $scope,
+                        'target' => $target,
+                        'resource' => $resource,
+                        'field' => $field,
+                        'expected' => $expected[$field],
+                        'stored' => $storedValue,
+                    ];
+                }
+            }
+        }
+
+        foreach ($expectedByKey as $key => $expected) {
+            if (isset($seenKeys[$key])) {
+                continue;
+            }
+
+            foreach (['held', 'confirmed'] as $field) {
+                if ($expected[$field] !== 0) {
+                    $mismatches[] = [
+                        'scope' => $scope,
+                        'target' => $missingTargetLabel($expected['owner_id']),
+                        'resource' => "resource_type:{$expected['resource_type_id']}",
+                        'field' => $field,
+                        'expected' => $expected[$field],
+                        'stored' => 'missing',
+                    ];
+                }
+            }
+        }
+
+        return $mismatches;
     }
 
     private function requireActiveRegion(string $regionCode): Region

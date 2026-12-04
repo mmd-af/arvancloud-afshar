@@ -8,6 +8,15 @@ use Illuminate\Database\Eloquent\Collection;
 
 class CustomerLimitRepository implements CustomerLimitRepositoryInterface
 {
+    public function getAllWithRelations(): Collection
+    {
+        return CustomerLimit::query()
+            ->with(['resourceType'])
+            ->orderBy('customer_id')
+            ->orderBy('id')
+            ->get();
+    }
+
     public function getByCustomerAndResourceTypeIds(int $customerId, array $resourceTypeIds): Collection
     {
         return CustomerLimit::query()

@@ -317,6 +317,58 @@ class CapacityRequestService
         });
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public function findExpiredHeldIds(int $limit): array
+    {
+        return $this->requests->findExpiredHeldIds(now(), $limit);
+    }
+
+    public function expire(string $id): bool
+    {
+        return DB::transaction(function () use ($id): bool {
+            $request = $this->requests->lockById($id);
+            $now = now();
+
+            if (
+                $request === null
+                || $request->status !== CapacityRequestStatus::Held
+                || $request->expires_at->greaterThan($now)
+            ) {
+                return false;
+            }
+
+            $request->loadMissing(['items']);
+            $resourceTypeIds = $request->items->pluck('resource_type_id')->all();
+
+            $lockedCapacities = $this->capacities
+                ->lockByRegionAndResourceTypeIds($request->region_id, $resourceTypeIds)
+                ->keyBy('resource_type_id');
+
+            $lockedLimits = $this->customerLimits
+                ->lockByCustomerAndResourceTypeIds($request->customer_id, $resourceTypeIds)
+                ->keyBy('resource_type_id');
+
+            foreach ($request->items as $item) {
+                $this->capacities->adjustCounts($lockedCapacities->get($item->resource_type_id), -$item->quantity, 0);
+                $this->customerLimits->adjustCounts($lockedLimits->get($item->resource_type_id), -$item->quantity, 0);
+            }
+
+            $this->requests->updateStatus($request, CapacityRequestStatus::Expired, 'expired_at', $now);
+
+            $this->events->record(
+                capacityRequestId: $request->id,
+                type: 'request.expired',
+                fromStatus: CapacityRequestStatus::Held,
+                toStatus: CapacityRequestStatus::Expired,
+                actor: RequestEventActor::System,
+            );
+
+            return true;
+        });
+    }
+
     public function find(string $id, ?int $customerId, bool $isInternal): CapacityRequest
     {
         $request = $this->requests->findById($id);

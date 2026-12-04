@@ -23,4 +23,21 @@ interface CapacityRequestRepositoryInterface
     public function createWithItems(array $attributes, array $items): CapacityRequest;
 
     public function updateStatus(CapacityRequest $request, CapacityRequestStatus $status, string $timestampColumn, CarbonInterface $timestamp): CapacityRequest;
+
+    /**
+     * @return array<int, string>
+     */
+    public function findExpiredHeldIds(CarbonInterface $now, int $limit): array;
+
+    /**
+     * @return array<string, array{owner_id: int, resource_type_id: int, held: int, confirmed: int}>
+     */
+    public function aggregateActiveByRegionAndResourceType(): array;
+
+    /**
+     * @return array<string, array{owner_id: int, resource_type_id: int, held: int, confirmed: int}>
+     */
+    public function aggregateActiveByCustomerAndResourceType(): array;
+
+    public function countStaleHeld(CarbonInterface $cutoff): int;
 }

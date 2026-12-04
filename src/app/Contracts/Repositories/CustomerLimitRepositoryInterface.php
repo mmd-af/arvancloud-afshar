@@ -8,6 +8,11 @@ use Illuminate\Database\Eloquent\Collection;
 interface CustomerLimitRepositoryInterface
 {
     /**
+     * @return Collection<int, CustomerLimit>
+     */
+    public function getAllWithRelations(): Collection;
+
+    /**
      * @param array<int, int> $resourceTypeIds
      * @return Collection<int, CustomerLimit>
      */

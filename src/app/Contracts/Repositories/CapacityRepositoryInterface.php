@@ -20,6 +20,11 @@ interface CapacityRepositoryInterface
     /**
      * @return Collection<int, Capacity>
      */
+    public function getAllWithRelations(): Collection;
+
+    /**
+     * @return Collection<int, Capacity>
+     */
     public function getActiveWithRelations(): Collection;
 
     /**
